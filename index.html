@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Will You Be My Valentine? ♡</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet" />
+    <style>
+        :root {
+            --bg: #f6c5d0;
+            --pink: #f04f75;
+            --dark: #5f3340;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            background: var(--bg);
+            font-family: "Fredoka", system-ui, sans-serif;
+            color: var(--dark);
+            overflow: hidden;
+            text-align: center;
+            padding: 1rem;
+        }
+
+        .wrap {
+            width: min(92vw, 780px);
+            display: grid;
+            justify-items: center;
+            gap: 1rem;
+        }
+
+        h1 {
+            margin: 0;
+            color: var(--pink);
+            font-size: clamp(1.6rem, 4vw, 3.3rem);
+            font-weight: 700;
+        }
+
+        .hero {
+            width: min(80vw, 360px);
+            aspect-ratio: 1 / 1;
+            object-fit: cover;
+            border-radius: 18px;
+            border: 4px solid #fff;
+            box-shadow: 0 10px 22px rgba(0, 0, 0, 0.2);
+            background: #ffd9e2;
+        }
+
+        .buttons {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            min-height: 62px;
+            margin-top: 0.4rem;
+        }
+
+        button {
+            border: 2px solid #555;
+            border-radius: 999px;
+            padding: 0.65rem 1.8rem;
+            min-width: 92px;
+            font-size: 1.35rem;
+            line-height: 1;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.14s ease;
+            background: #eee;
+            color: #222;
+        }
+
+        #yesBtn {
+            transform-origin: center;
+            background: #fff;
+        }
+
+        #noBtn {
+            position: fixed;
+            z-index: 1000;
+        }
+
+        .small {
+            margin: 0;
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        .upload {
+            display: grid;
+            gap: 0.45rem;
+            justify-items: center;
+            margin-top: 0.25rem;
+        }
+
+        #catUpload {
+            max-width: min(90vw, 420px);
+        }
+
+        .thumbs {
+            display: flex;
+            gap: 0.55rem;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 0.3rem;
+        }
+
+        .thumbs img {
+            width: 62px;
+            height: 62px;
+            object-fit: cover;
+            border-radius: 10px;
+            border: 2px solid #fff;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+        }
+    </style>
+</head>
+<body>
+    <main class="wrap">
+        <h1 id="title">♡ Will you be my Valentine? ♡</h1>
+        <img
+            id="hero"
+            class="hero"
+            src="https://images.unsplash.com/photo-1518791841217-8f162f1e1131?q=80&w=900&auto=format&fit=crop"
+            alt="Valentine cat"
+        />
+
+        <div class="buttons">
+            <button id="yesBtn" type="button">Yes</button>
+            <button id="noBtn" type="button">No</button>
+        </div>
+
+        <section class="upload">
+            <label for="catUpload"><strong>Upload the cat photos you sent</strong> (choose all at once)</label>
+            <input id="catUpload" type="file" accept="image/*" multiple />
+            <p class="small">After upload, they become the main photos used by the page.</p>
+            <div id="thumbs" class="thumbs" aria-live="polite"></div>
+        </section>
+    </main>
+
+    <script>
+        const title = document.getElementById("title");
+        const hero = document.getElementById("hero");
+        const yesBtn = document.getElementById("yesBtn");
+        const noBtn = document.getElementById("noBtn");
+        const upload = document.getElementById("catUpload");
+        const thumbs = document.getElementById("thumbs");
+
+        const fallbackCats = [
+            "https://images.unsplash.com/photo-1511044568932-338cba0ad803?q=80&w=900&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1494256997604-768d1f608cac?q=80&w=900&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1478098711619-5ab0b478d6e6?q=80&w=900&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1533738363-b7f9aef128ce?q=80&w=900&auto=format&fit=crop"
+        ];
+
+        const catImages = [hero.src, ...fallbackCats];
+        let catIndex = 0;
+        let noCount = 0;
+        let slideshowTimer = null;
+
+        const messages = [
+            "No? Are you sure? 🥺",
+            "Please? I brought cat flowers 🌹🐱",
+            "I can wait forever... 💗",
+            "Last chance, tiny heart! 💞"
+        ];
+
+        const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+        function placeNoButtonNearCenter() {
+            const rect = yesBtn.getBoundingClientRect();
+            noBtn.style.left = `${rect.right + 22}px`;
+            noBtn.style.top = `${rect.top}px`;
+        }
+
+        function moveNoButton(pointerX = window.innerWidth * 0.5, pointerY = window.innerHeight * 0.5) {
+            const w = noBtn.offsetWidth;
+            const h = noBtn.offsetHeight;
+            const pad = 10;
+            const maxX = window.innerWidth - w - pad;
+            const maxY = window.innerHeight - h - pad;
+
+            let x;
+            let y;
+            let tries = 0;
+            do {
+                x = Math.random() * Math.max(maxX, 1);
+                y = Math.random() * Math.max(maxY, 1);
+                tries += 1;
+            } while (Math.hypot(x - pointerX, y - pointerY) < 130 && tries < 25);
+
+            noBtn.style.left = `${clamp(x, pad, maxX)}px`;
+            noBtn.style.top = `${clamp(y, pad, maxY)}px`;
+
+            noCount += 1;
+            yesBtn.style.transform = `scale(${Math.min(1 + noCount * 0.08, 2.15)})`;
+            title.textContent = messages[Math.min(noCount - 1, messages.length - 1)] ?? title.textContent;
+
+            catIndex = (catIndex + 1) % catImages.length;
+            hero.src = catImages[catIndex];
+        }
+
+        function renderThumbs() {
+            thumbs.innerHTML = "";
+            catImages.forEach((src, i) => {
+                const t = document.createElement("img");
+                t.src = src;
+                t.alt = `Cat ${i + 1}`;
+                t.addEventListener("click", () => {
+                    catIndex = i;
+                    hero.src = src;
+                });
+                thumbs.appendChild(t);
+            });
+        }
+
+        upload.addEventListener("change", (event) => {
+            const files = [...event.target.files].filter((f) => f.type.startsWith("image/"));
+            if (!files.length) return;
+
+            catImages.length = 0;
+            files.forEach((f) => catImages.push(URL.createObjectURL(f)));
+            catIndex = 0;
+            hero.src = catImages[0];
+            renderThumbs();
+            title.textContent = "Your cats are loaded! Now choose... 💖";
+        });
+
+        noBtn.addEventListener("pointerenter", (e) => moveNoButton(e.clientX, e.clientY));
+        noBtn.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            moveNoButton(e.clientX, e.clientY);
+        });
+
+        document.addEventListener("pointermove", (e) => {
+            if (noBtn.style.display === "none") return;
+            const r = noBtn.getBoundingClientRect();
+            const nearestX = clamp(e.clientX, r.left, r.right);
+            const nearestY = clamp(e.clientY, r.top, r.bottom);
+            if (Math.hypot(e.clientX - nearestX, e.clientY - nearestY) < 85) {
+                moveNoButton(e.clientX, e.clientY);
+            }
+        });
+
+        yesBtn.addEventListener("click", () => {
+            title.textContent = "YAAAAAY!!! Happy Valentine's Day 💘🐱";
+            noBtn.style.display = "none";
+            yesBtn.textContent = "Love you!";
+            yesBtn.style.transform = "scale(1.2)";
+
+            if (slideshowTimer) clearInterval(slideshowTimer);
+            slideshowTimer = setInterval(() => {
+                catIndex = (catIndex + 1) % catImages.length;
+                hero.src = catImages[catIndex];
+            }, 1000);
+
+            confetti({
+                particleCount: 240,
+                spread: 100,
+                origin: { y: 0.62 }
+            });
+        });
+
+        window.addEventListener("resize", placeNoButtonNearCenter);
+
+        renderThumbs();
+        setTimeout(placeNoButtonNearCenter, 50);
+    </script>
+</body>
+</html>
